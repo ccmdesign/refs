@@ -38,6 +38,12 @@ const host = computed(() => {
   }
 });
 
+// Links from sites such as Pinterest are titled with a bare id; the site's name says more.
+const linkName = computed(() => {
+  const title = props.item.ref.title?.trim() ?? "";
+  return /^[\da-f-]*$/i.test(title) ? host.value : title;
+});
+
 const aspectStyle = computed(() => {
   const w = props.item.ref.width;
   const h = props.item.ref.height;
@@ -118,7 +124,7 @@ const durationLabel = computed(() => {
     />
     <div v-if="isLink" class="tile-wrap tile-link">
       <span v-if="item.key" class="tile-key">KEY</span>
-      <div class="host">{{ host }}</div>
+      <div class="host">{{ linkName }}</div>
       <div class="url">{{ item.ref.url }}</div>
     </div>
     <div
