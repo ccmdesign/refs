@@ -163,6 +163,7 @@ const draggedIsNested = computed(() => {
       :tree="boards.tree"
       :all-count="boards.allCount"
       :unsorted-count="boards.unsortedCount"
+      :artist-count="boards.artistCount"
       current-kind="boards"
       @refresh="refreshBoards"
     />

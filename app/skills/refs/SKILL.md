@@ -1,6 +1,6 @@
 ---
 name: refs
-description: Use a _refs design reference library. Read a board of visual references (images, notes, tags, briefs) before starting a design, or add new references to a board. Use when asked to "use the refs", "check the branding refs", "pull references for X", "add this to the refs", "save this as a reference", or when starting visual design work that has a board.
+description: Use a _refs design reference library. Read a board of visual references (images, notes, tags, briefs) before starting a design, or add new references to a board, or read and add to the artist roster. Use when asked to "use the refs", "check the branding refs", "pull references for X", "add this to the refs", "save this as a reference", "add this artist", or when starting visual design work that has a board.
 ---
 
 # _refs: the design reference library
@@ -49,6 +49,16 @@ refs add <file|url>... --board <board> [--note <text>] [--board-note <text>] [--
 - Use `--key` sparingly. Do not mark refs as key unless asked to.
 
 Other commands: `refs board create <board>`, `refs board brief <board> <text>`, `refs move <id> --from <board> --to <board>`, `refs rm <id> --board <board>` (off one board), `refs show <board>` (print the board's `refs.yaml`). Add `--json` for machine output.
+
+## The artist roster
+
+People and studios worth following: their websites and profiles, apart from boards and refs.
+
+- Read it: `refs artists --json`. A `note` or `tags` was written by a person or an agent; `description` is what the artist's page says about itself.
+- Add to it: `refs artist add <link>... [--name <text>] [--note <text>] [--tags a,b]`. Link to the site or the profile, not to one post or project. The name and picture are read from the page when it allows it; give `--name` when it does not. Write a `--note` saying why the artist is worth following.
+- With the app running, `POST /api/artists` with JSON `{ "url", "name", "note", "tags" }` does the same.
+- An artist already on the roster is left as it is and reported as a duplicate.
+- Remove one (`refs artist rm <id>`) only when the user asks for it.
 
 ## Rules
 

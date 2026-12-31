@@ -10,6 +10,7 @@ import {
   renameBoard,
   setBoardBrief,
 } from "../core/board.ts";
+import { addArtist, deleteArtist, listArtists } from "../core/artist.ts";
 import { addInput } from "../core/intake.ts";
 import {
   exportBoard,
@@ -53,6 +54,9 @@ Usage:
   refs tag --worker
   refs tag --check
   refs tag --compare <model-a>,<model-b> <file>...
+  refs artists
+  refs artist add <link>... [--name <text>] [--note <text>] [--tags a,b]
+  refs artist rm <id>
   refs setup [--tagger <name>] [--model <name>] [--base-url <url>] [--api-key-env <NAME>]
   refs doctor
   refs skill install [--to <dir>] [--claude] [--codex] [--force]
@@ -267,6 +271,43 @@ async function main(): Promise<void> {
         return;
       }
       fail(`Unknown board subcommand: ${sub ?? "(none)"}`);
+    }
+
+    if (cmd === "artists") {
+      const artists = listArtists(lib);
+      if (json) out(artists, true);
+      else for (const a of artists) console.log(`${a.id}  ${a.name} (${a.platform})  ${a.url}`);
+      return;
+    }
+
+    if (cmd === "artist") {
+      const [sub, ...args] = rest;
+      if (sub === "add") {
+        if (!args.length) fail("refs artist add requires at least one link");
+        if (args.length > 1 && flags.name) fail("--name works with one link at a time");
+        const tags = typeof flags.tags === "string"
+          ? flags.tags.split(",").map((t) => t.trim()).filter(Boolean)
+          : undefined;
+        const results = [];
+        for (const link of args) {
+          const r = await addArtist(lib, link, {
+            name: typeof flags.name === "string" ? flags.name : undefined,
+            note: typeof flags.note === "string" ? flags.note : undefined,
+            tags,
+          });
+          results.push(r);
+          if (!json) console.log(`${r.duplicate ? "duplicate" : "added"} ${r.artist.id}  ${r.artist.name}`);
+        }
+        if (json) out(results, true);
+        return;
+      }
+      if (sub === "rm") {
+        if (!args[0]) fail("refs artist rm requires <id>");
+        await deleteArtist(lib, args[0]);
+        out({ deleted: args[0] }, json);
+        return;
+      }
+      fail(`Unknown artist subcommand: ${sub ?? "(none)"}`);
     }
 
     if (cmd === "rm") {

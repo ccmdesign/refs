@@ -1,4 +1,4 @@
-// Copies an agent hand-off prompt for a board or a ref to the clipboard.
+// Copies an agent hand-off prompt for a board, a ref or the artist roster to the clipboard.
 export function useHandoff() {
   const state = ref<"idle" | "copied" | "failed">("idle");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -20,7 +20,7 @@ export function useHandoff() {
     }
   }
 
-  async function copy(query: { board?: string; ref?: string }) {
+  async function copy(query: { board?: string; ref?: string; artists?: string }) {
     try {
       const { prompt } = await $fetch<{ prompt: string }>("/api/handoff", { query });
       await write(prompt);

@@ -1,5 +1,7 @@
 import type { RefData } from "~~/core/types.ts";
 
+export type { ArtistData } from "~~/core/types.ts";
+
 export type BoardTreeNode = {
   path: string;
   name: string;
@@ -11,6 +13,7 @@ export type BoardsResponse = {
   tree: BoardTreeNode[];
   allCount: number;
   unsortedCount: number;
+  artistCount: number;
 };
 
 export type RefListItem = {

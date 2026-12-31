@@ -1,3 +1,4 @@
+import { countArtists } from "~~/core/artist.ts";
 import { getBoard, listBoards } from "~~/core/board.ts";
 import { listUnsortedRefIds } from "~~/core/ref.ts";
 import { listAllRefIds } from "~~/core/ref.ts";
@@ -65,6 +66,7 @@ export function buildBoardTree(lib: string): BoardTreeNode[] {
 export function boardTreePayload(lib: string) {
   return {
     tree: buildBoardTree(lib),
+    artistCount: countArtists(lib),
     allCount: listAllRefIds(lib).length,
     unsortedCount: listUnsortedRefIds(lib).length,
   };

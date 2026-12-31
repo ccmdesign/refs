@@ -11,6 +11,7 @@ Everything is plain files on your own machine. There is no account, no database 
 - **Boards that nest.** `acme-rebrand/editorial-grid` is a board inside a board. Each has a brief: what the board is for, what to take from it, what to ignore.
 - **One ref, many boards.** An image is stored once, named by a hash of its content, and can sit on any number of boards with a separate note on each. Dropping the same image twice never duplicates it.
 - **A grid for looking.** Three, four or six columns, tag filters, light and dark, a popover for notes.
+- **An artist roster.** The Artists page lists websites and profiles (Instagram, Behance, Dribbble and others) worth following, with a note and tags. Drop a link on the page, or let an agent add one.
 - **Machine tags.** A vision model tags and describes each image in the background. Its tags are kept apart from yours and never overwrite them.
 - **Agent output.** Every board is generated into `library/out/<board>/`, with key refs first and parent briefs included.
 - **Hand-off button.** "Agent" on a board or a ref copies a ready-made prompt, with the right paths in it, to paste into your agent.
@@ -51,6 +52,7 @@ library/
   refs/3fa9c1d2e4b7.yaml        one file per ref: source, note, tags, machine tags
   boards/branding.yaml          one file per board: brief and its list of refs
   boards/branding/posters.yaml  a sub-board
+  artists/9c2e4f1a7b30.yaml     one file per artist: link, name, note, tags
   vocabulary.yaml               optional: tags the tagger should prefer
   out/                          generated folders for agents; never edit by hand
   .trash/                       deleted refs, kept until you empty it
@@ -106,6 +108,9 @@ refs rm <id> --board <board>        take a ref off one board
 refs delete <id>                    move a ref to the trash
 refs export <board> --to <dir>
 refs rebuild                        regenerate every folder under out/
+refs artists                        list the artist roster
+refs artist add <link>... [--name <text>] [--note <text>] [--tags a,b]
+refs artist rm <id>                 move an artist to the trash
 refs setup [--tagger <name>] [--model <name>] ...
 refs doctor
 refs skill install [--claude | --codex | --to <dir>]
