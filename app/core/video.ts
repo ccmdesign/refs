@@ -200,10 +200,11 @@ async function makeEmbedPoster(lib: string, ref: RefData, embed: Embed): Promise
   return abs;
 }
 
-/** The still image for a ref: the file itself for images, the poster for videos. */
+/** The still image for a ref: the file itself for images, the poster for videos, the cover for links. */
 export async function stillImagePath(lib: string, ref: RefData): Promise<string | undefined> {
   if (isVideoRef(ref) || embedOf(ref)) return ensurePoster(lib, ref);
-  if (!ref.file) return undefined;
-  const abs = join(lib, ref.file);
+  const rel = ref.file ?? ref.poster;
+  if (!rel) return undefined;
+  const abs = join(lib, rel);
   return existsSync(abs) ? abs : undefined;
 }

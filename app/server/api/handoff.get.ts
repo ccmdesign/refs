@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import { getBoard, listBoards } from "~~/core/board.ts";
+import { boardsContainingRef, getBoard, listBoards } from "~~/core/board.ts";
+import { embedOf } from "~~/core/embed.ts";
 import { getGeneratedBoardPath, rebuildBoardOutput } from "~~/core/output.ts";
 import { appDir } from "~~/core/paths.ts";
 import { getRef } from "~~/core/ref.ts";
 import { isSubBoardPath } from "~~/core/util.ts";
-import { boardsContainingRef } from "../utils/boards.ts";
 import { assertRefId, parseBoardQuery } from "../utils/validate.ts";
 import { library } from "../utils/lib.ts";
 
@@ -52,7 +52,8 @@ function refPrompt(lib: string, id: string, board?: string): string {
   if (ref.title) lines.push(`Title: ${ref.title}`);
   const video = ref.kind === "video";
   if (ref.file) lines.push(`${video ? "Video" : "Image"}: ${join(lib, ref.file)}`);
-  if (ref.poster) lines.push(`One frame of the video: ${join(lib, ref.poster)}`);
+  const linkCover = !!ref.poster && !video && !embedOf(ref);
+  if (ref.poster) lines.push(`${linkCover ? "Cover image of the page" : "One frame of the video"}: ${join(lib, ref.poster)}`);
   if (ref.url) lines.push(`Link: ${ref.url}`);
   if (ref.source) lines.push(`Source: ${ref.source}`);
   if (ref.note) lines.push(`Note: ${ref.note}`);
@@ -66,7 +67,7 @@ function refPrompt(lib: string, id: string, board?: string): string {
   if (boards.length) lines.push(`On boards: ${boards.join(", ")}`);
   lines.push(
     "",
-    ref.poster || video ? "Look at the video, or at the frame if you cannot play it, before relying on the text above." : ref.file ? "Look at the image itself before relying on the text above." : "Open the link before relying on the text above.",
+    linkCover ? "The cover shows only part of the page. Open the link before relying on the text above." : ref.poster || video ? "Look at the video, or at the frame if you cannot play it, before relying on the text above." : ref.file ? "Look at the image itself before relying on the text above." : "Open the link before relying on the text above.",
     "This is someone else's work. Use it to understand the direction; do not reproduce it.",
     "",
     ASK,

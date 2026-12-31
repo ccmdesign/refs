@@ -16,6 +16,7 @@ import { atomicWriteSync } from "./util.ts";
 import { stringifyRef } from "./yaml.ts";
 import { addRefToBoard } from "./board.ts";
 import { rebuildBoardOutput } from "./output.ts";
+import { loadCover, setCover } from "./cover.ts";
 import { parseEmbed, type Embed } from "./embed.ts";
 import { fetchEmbedInfo, fetchEmbedStill } from "./embed-fetch.ts";
 import { assertVideoSize, ensurePoster, isVideoExtension, probeVideo } from "./video.ts";
@@ -36,6 +37,8 @@ export type AddOptions = {
   title?: string;
   /** Address of the picture or video that was dragged, when the drag also carried a page link. */
   media?: string;
+  /** A picture for a link ref: its address or a file. Replaces an earlier cover. */
+  cover?: string;
 };
 
 function todayDate(): string {
@@ -210,6 +213,8 @@ export async function addFromUrl(
   ensureLibraryDirs(lib);
   if (!isHttpUrl(url)) throw new Error(`Invalid URL: ${url}`);
 
+  url = projectUrl(url);
+
   const embed = parseEmbed(url);
   if (embed) return addEmbed(lib, embed, url, options);
 
@@ -288,13 +293,29 @@ function wordsFromUrl(url: string): string {
   return title.replace(/[-_+\s]+/g, " ").trim() || title;
 }
 
-/** Saves an address as a link, without a picture. */
+/**
+ * One spelling per Behance project. Links in its lists carry a tracking code, and
+ * each picture on a project page links to itself, so one project would be saved many times.
+ */
+function projectUrl(url: string): string {
+  const u = new URL(url);
+  const m = /(^|\.)behance\.net$/.test(u.hostname) && u.pathname.match(/^\/gallery\/\d+(\/[^/]+)?/);
+  return m ? `https://www.behance.net${m[0]}` : url;
+}
+
+/** Saves an address as a link. Its cover is the one given, or the picture that was dragged. */
 async function addLinkCard(
   lib: string,
   url: string,
   title: string,
   options: AddOptions,
 ): Promise<AddResult> {
+  // A cover that was asked for must load; one that came with a drag is a bonus.
+  const cover = options.cover
+    ? await loadCover(options.cover)
+    : options.media && options.media !== url
+      ? await loadCover(options.media).catch(() => undefined)
+      : undefined;
   const id = refIdFromString(url);
   const refPath = refYamlPath(lib, id);
   let duplicate = false;
@@ -318,6 +339,7 @@ async function addLinkCard(
     atomicWriteSync(refPath, stringifyRef(ref));
   }
 
+  if (cover) ref = await setCover(lib, id, cover);
   await placeOnBoard(lib, id, options);
   return { id, duplicate, ref };
 }

@@ -5,7 +5,7 @@ import { listRefs } from "~~/core/ref.ts";
 import { pendingTagCount } from "~~/core/tagger.ts";
 import type { BoardData, RefData } from "~~/core/types.ts";
 import { readBoardFile } from "~~/core/yaml.ts";
-import { boardsContainingRef } from "../../utils/boards.ts";
+import { boardsContainingRef } from "~~/core/board.ts";
 import { library } from "../../utils/lib.ts";
 import { parseBoardQuery } from "../../utils/validate.ts";
 

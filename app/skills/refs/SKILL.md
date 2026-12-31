@@ -39,7 +39,7 @@ To work somewhere that cannot follow links into the library (a sandbox, another 
 ## Adding refs
 
 ```
-refs add <file|url>... --board <board> [--note <text>] [--board-note <text>] [--key] [--tags a,b] [--source <url>] [--title <text>]
+refs add <file|url>... --board <board> [--note <text>] [--board-note <text>] [--key] [--tags a,b] [--source <url>] [--title <text>] [--cover <image file|url>]
 ```
 
 - Always give `--source` when the image came from a web page: the page URL, not the image URL.
@@ -48,6 +48,8 @@ refs add <file|url>... --board <board> [--note <text>] [--board-note <text>] [--
 - Adding a file that is already in the library puts the existing ref on the board; nothing is stored twice.
 - A YouTube or Vimeo link becomes a video ref with a title and a still; the video stays on their site.
 - Any other page becomes a link-only ref, unless it offers a direct video or GIF for link previews, which is then saved.
+- Some sites, Behance among them, refuse the CLI, so a link from them gets only a title taken from its address. If you can open the page in a browser, read its `og:title` and `og:image` and pass them as `--title` and `--cover`. Adding a link that is already saved with `--cover` gives it that cover (the title stays).
+- `poster` on a ref with a `url` and no `type: video` is the link's cover.
 - Machine tags are added in the background after the add. Do not wait for them.
 - Use `--key` sparingly. Do not mark refs as key unless asked to.
 

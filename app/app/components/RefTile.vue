@@ -124,8 +124,17 @@ const durationLabel = computed(() => {
     />
     <div v-if="isLink" class="tile-wrap tile-link">
       <span v-if="item.key" class="tile-key">KEY</span>
+      <img
+        v-if="item.ref.poster"
+        class="tile-cover"
+        :src="`/thumb/${item.ref.id}?w=${thumbW}`"
+        :style="aspectStyle"
+        alt=""
+        loading="lazy"
+        draggable="false"
+      />
       <div class="host">{{ linkName }}</div>
-      <div class="url">{{ item.ref.url }}</div>
+      <div class="url">{{ item.ref.poster ? host : item.ref.url }}</div>
     </div>
     <div
       v-else

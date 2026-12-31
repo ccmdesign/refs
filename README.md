@@ -15,6 +15,7 @@ Everything is plain files on your own machine. There is no account, no database 
 - **Agent output.** Every board is generated into `library/out/<board>/`, with key refs first and parent briefs included.
 - **Hand-off button.** "Agent" on a board or a ref copies a ready-made prompt, with the right paths in it, to paste into your agent.
 - **YouTube, Vimeo and GIFs.** A YouTube or Vimeo link becomes a video ref with its title and a still. It plays silently on hover and with the site's own controls when opened; the video itself stays on their site. GIFs sit on their first frame until you hover.
+- **Covers for links.** Behance and a few other sites refuse to be read by the app, so a pasted link becomes a card with a title and no picture. To get a cover, open the project and drag one of its pictures onto _refs: the card links to the project and shows that picture. Dragging one also gives a card you already have its cover. Agents pass it with `refs add <link> --cover <image>`.
 - **Video refs.** `.mp4`, `.webm`, `.mov` and `.m4v`, up to 200 MB. They play on hover in the grid and with controls in the popover. With [ffmpeg](https://ffmpeg.org/download.html) installed (optional), each gets a poster frame, its size and duration, and machine tags from that frame.
 - **Three ways in.** Drop or paste into the app, use the CLI, or let an agent use the CLI.
 

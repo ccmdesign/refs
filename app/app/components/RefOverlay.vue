@@ -195,7 +195,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   <div v-if="current" class="ref-backdrop" @click.self="emit('close')">
   <div
     class="ref-overlay"
-    :class="{ 'is-link': !current.ref.file && !embed, 'is-video': current.ref.kind === 'video' || embed }"
+    :class="{ 'is-link': !current.ref.file && !embed && !current.ref.poster, 'is-video': current.ref.kind === 'video' || embed }"
     :style="frameStyle"
   >
     <video
@@ -227,6 +227,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
       allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin"
     />
+    <img
+      v-else-if="current.ref.poster"
+      class="ref-image"
+      :src="`/thumb/${current.ref.id}?w=1600`"
+      :alt="current.ref.title || current.ref.id"
+    />
     <div v-else class="ref-link">{{ current.ref.url }}</div>
     <div class="ref-drawer">
     <div class="ref-panel stack">
@@ -251,7 +257,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
       <div>
         <div class="field-head cluster" data-justify="between" data-align="baseline" data-space="2xs">
           <label class="field-name" :for="`${uid}-source`">Source</label>
-          <a v-if="source" :href="source" target="_blank" rel="noopener">Open ↗</a>
+          <a v-if="source || current.ref.url" :href="source || current.ref.url" target="_blank" rel="noopener">Open ↗</a>
         </div>
         <input :id="`${uid}-source`" v-model="source" type="text" placeholder="Where it came from" @blur="patchRef" />
       </div>

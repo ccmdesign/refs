@@ -132,7 +132,7 @@ describe("moving refs from the web", () => {
     let status = 403;
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status })));
     createBoard(lib, "motion");
-    const link = "https://www.behance.net/gallery/244729179/The-Sunset-Maker?tracking_source=motion";
+    const link = "https://www.behance.net/gallery/244729179/The-Sunset-Maker";
     const { id, ref } = await addFromUrl(lib, link, { board: "motion" });
     expect(ref).toMatchObject({ url: link, title: "The Sunset Maker" });
     expect(ref.file).toBeUndefined();
@@ -141,6 +141,34 @@ describe("moving refs from the web", () => {
     await expect(addFromUrl(lib, "https://example.com/a.jpg")).rejects.toThrow("403");
     status = 404;
     await expect(addFromUrl(lib, "https://example.com/gone")).rejects.toThrow("404");
+  });
+
+  it("gives a link the picture it was dragged with as its cover", async () => {
+    const picture = await jpeg();
+    const project = "https://www.behance.net/gallery/257379373/Distance";
+    vi.stubGlobal("fetch", vi.fn(async (u: string) =>
+      u.endsWith(".jpg")
+        ? new Response(new Uint8Array(picture), { headers: { "content-type": "image/jpeg" } })
+        : new Response("no", { status: u.endsWith(".gone") ? 404 : 403 })));
+    createBoard(lib, "motion");
+    const pasted = await addFromUrl(lib, `${project}?tracking_source=x`, { board: "motion" });
+    expect(pasted.ref).toMatchObject({ url: project, title: "Distance" });
+    expect(await stillImagePath(lib, pasted.ref)).toBeUndefined();
+
+    const dragged = await addFromUrl(lib, `${project}/modules/1503035023`, { media: "https://cdn.test/a.jpg" });
+    expect(dragged).toMatchObject({ id: pasted.id, duplicate: true, ref: { width: 480, height: 360 } });
+    expect(existsSync((await stillImagePath(lib, dragged.ref))!)).toBe(true);
+    // Its board's folder gets the cover even though the drag was not onto that board.
+    const out = YAML.parse(readFileSync(join(lib, "out", "motion", "refs.yaml"), "utf8")).refs[0];
+    expect(out.type).toBeUndefined();
+    expect(existsSync(join(lib, "out", "motion", out.poster))).toBe(true);
+
+    const file = join(lib, "cover.png");
+    await sharp({ create: { width: 50, height: 100, channels: 4, background: "blue" } }).png().toFile(file);
+    expect((await addFromUrl(lib, project, { cover: file })).ref).toMatchObject({ width: 50, height: 100 });
+    // A dragged picture that cannot be had leaves the card; a cover asked for by name must load.
+    expect((await addFromUrl(lib, "https://www.behance.net/gallery/1/One", { media: "https://cdn.test/a.gone" })).ref.poster).toBeUndefined();
+    await expect(addFromUrl(lib, "https://www.behance.net/gallery/2/Two", { cover: "https://cdn.test/a.gone" })).rejects.toThrow("404");
   });
 
   it("records whether a GIF moves", async () => {
