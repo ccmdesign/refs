@@ -19,6 +19,22 @@ export type RefData = {
   added?: string;
 };
 
+export type ArtistData = {
+  id: string;
+  name: string;
+  url: string;
+  /** "Instagram", "Behance", "Website"… */
+  platform: string;
+  handle?: string;
+  /** What the artist's page says about itself. */
+  description?: string;
+  note?: string;
+  tags?: string[];
+  /** Picture from their page, relative to the library. */
+  image?: string;
+  added?: string;
+};
+
 export type BoardRefEntry = {
   id: string;
   note?: string;
