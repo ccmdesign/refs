@@ -122,7 +122,7 @@ const durationLabel = computed(() => {
       />
       <span v-if="isVideo" class="tile-video-badge">▶ {{ durationLabel }}</span>
     </div>
-    <p v-if="viaBoardLabel" class="tile-via muted">{{ viaBoardLabel }}</p>
+    <p v-if="viaBoardLabel" class="tile-via tone-muted">{{ viaBoardLabel }}</p>
     <p v-if="item.boardNote || item.ref.note" class="tile-note">
       {{ item.boardNote || item.ref.note }}
     </p>
