@@ -323,6 +323,7 @@ async function commitTitle() {
       :tree="boards.tree"
       :all-count="boards.allCount"
       :unsorted-count="boards.unsortedCount"
+      :artist-count="boards.artistCount"
       :current-kind="kind"
       :current-board="boardPath"
       @refresh="refreshBoards"

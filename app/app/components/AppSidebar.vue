@@ -5,7 +5,8 @@ defineProps<{
   tree: BoardTreeNode[];
   allCount: number;
   unsortedCount: number;
-  currentKind: "all" | "unsorted" | "board" | "boards";
+  artistCount: number;
+  currentKind: "all" | "unsorted" | "board" | "boards" | "artists";
   currentBoard?: string;
 }>();
 
@@ -47,6 +48,10 @@ function cancelNewBoard() {
       <NuxtLink to="/" :aria-current="currentKind === 'all' ? 'page' : undefined">
         <span>All refs</span>
         <span class="count tone-muted tabular">{{ allCount }}</span>
+      </NuxtLink>
+      <NuxtLink to="/artists" :aria-current="currentKind === 'artists' ? 'page' : undefined">
+        <span>Artists</span>
+        <span class="count tone-muted tabular">{{ artistCount }}</span>
       </NuxtLink>
       <NuxtLink to="/unsorted" :aria-current="currentKind === 'unsorted' ? 'page' : undefined">
         <span>Unsorted</span>

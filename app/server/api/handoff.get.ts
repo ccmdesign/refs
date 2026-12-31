@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { listArtists } from "~~/core/artist.ts";
 import { boardsContainingRef, getBoard, listBoards } from "~~/core/board.ts";
 import { embedOf } from "~~/core/embed.ts";
 import { getGeneratedBoardPath, rebuildBoardOutput } from "~~/core/output.ts";
@@ -75,12 +76,33 @@ function refPrompt(lib: string, id: string, board?: string): string {
   return lines.join("\n");
 }
 
-// A prompt the user pastes into an agent to hand over a board or a single ref.
+function artistsPrompt(lib: string): string {
+  const artists = listArtists(lib);
+  const lines = ["Use this roster of artists for the work I describe at the end.", ""];
+  for (const a of artists) {
+    lines.push(`- ${a.name} (${a.platform}): ${a.url}`);
+    if (a.note) lines.push(`  Note: ${a.note}`);
+    if (a.tags?.length) lines.push(`  Tags: ${a.tags.join(", ")}`);
+  }
+  if (!artists.length) lines.push("The roster is empty so far.");
+  lines.push(
+    "",
+    CAUTION,
+    "",
+    `To add an artist: ${cli()} artist add <link to their site or profile> --note "<why they are worth following>" --tags a,b`,
+    "",
+    ASK,
+  );
+  return lines.join("\n");
+}
+
+// A prompt the user pastes into an agent to hand over a board, a single ref or the artist roster.
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const lib = library();
   const board = parseBoardQuery(query.board);
   try {
+    if (query.artists) return { prompt: artistsPrompt(lib) };
     if (query.ref) {
       const id = String(query.ref);
       assertRefId(id);
