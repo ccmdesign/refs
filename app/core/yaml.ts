@@ -4,7 +4,10 @@ import type { BoardData, RefData } from "./types.ts";
 
 const REF_KEY_ORDER = [
   "id",
+  "kind",
   "file",
+  "animated",
+  "poster",
   "url",
   "title",
   "source",
@@ -13,6 +16,7 @@ const REF_KEY_ORDER = [
   "auto",
   "width",
   "height",
+  "duration",
   "added",
 ] as const;
 

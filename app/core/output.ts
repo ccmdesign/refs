@@ -22,6 +22,7 @@ import { slugify } from "./util.ts";
 import { stringifyOutput } from "./yaml.ts";
 import { collectParentBriefs, getBoard, listBoards } from "./board.ts";
 import { getRef } from "./ref.ts";
+import { embedOf } from "./embed.ts";
 
 /** Vitest cannot reliably spy `node:fs` named ESM imports; tests patch these. */
 export const outputFileOps = {
@@ -238,6 +239,10 @@ function outputFileName(ref: ReturnType<typeof getRef>, id: string): string {
   return `${slugify(title)}-${id.slice(0, 6)}.${ext}`;
 }
 
+function posterFileName(ref: ReturnType<typeof getRef>, id: string): string {
+  return outputFileName(ref, id).replace(/\.[^.]+$/, ".poster.jpg");
+}
+
 function buildOutputYaml(
   lib: string,
   boardPath: string,
@@ -249,10 +254,15 @@ function buildOutputYaml(
   for (const entry of sortBoardRefs(board)) {
     const ref = getRef(lib, entry.id);
     const out: OutputRefEntry = { id: entry.id };
+    if (ref.kind === "video" || embedOf(ref)) out.type = "video";
     if (ref.file) {
       out.file = outputFileName(ref, entry.id);
+      if (ref.duration) out.duration = ref.duration;
     } else if (ref.url) {
       out.url = ref.url;
+    }
+    if (ref.poster && existsSync(resolve(lib, ref.poster))) {
+      out.poster = posterFileName(ref, entry.id);
     }
     if (entry.key) out.key = true;
     if (ref.note) out.note = ref.note;
@@ -287,10 +297,19 @@ export async function rebuildBoardOutput(lib: string, boardPath: string): Promis
 
   for (const entry of board.refs) {
     const ref = getRef(lib, entry.id);
-    if (!ref.file) continue;
-    const linkName = outputFileName(ref, entry.id);
-    const abs = resolve(lib, ref.file);
-    desiredLinks.set(linkName, { rel: relative(outDir, abs), abs });
+    if (ref.file) {
+      const abs = resolve(lib, ref.file);
+      desiredLinks.set(outputFileName(ref, entry.id), { rel: relative(outDir, abs), abs });
+    }
+    if (ref.poster) {
+      const posterAbs = resolve(lib, ref.poster);
+      if (existsSync(posterAbs)) {
+        desiredLinks.set(posterFileName(ref, entry.id), {
+          rel: relative(outDir, posterAbs),
+          abs: posterAbs,
+        });
+      }
+    }
   }
 
   const existing = existsSync(outDir)

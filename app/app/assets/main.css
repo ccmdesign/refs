@@ -390,11 +390,67 @@
     align-items: flex-start;
   }
 
-  .tile img {
+  .tile img,
+  .tile-video {
     display: block;
     width: auto;
     max-width: 100%;
     height: auto;
+  }
+
+  /* Fills the tile when the ref's size is known, so swapping poster for video does not jump. */
+  .tile-wrap[style] .tile-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* A video whose size is not known yet (its poster is still being made) keeps a
+     frame, so the tile does not collapse and its badge stays inside it. */
+  .tile-wrap.tile-pending {
+    min-height: 120px;
+    background: var(--hover);
+  }
+
+  /* The YouTube or Vimeo preview lies over its still. It takes no clicks: a click opens the ref.
+     Drawn three times too big and scaled down, so the player's own title and buttons stay small. */
+  .tile-embed {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 300%;
+    height: 300%;
+    transform: scale(calc(1 / 3));
+    transform-origin: 0 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .tile-embed.ready {
+    opacity: 1;
+  }
+
+  .tile-no-still {
+    align-self: center;
+    padding: var(--space-s) var(--space-s) var(--space-l);
+    color: var(--muted);
+    word-break: break-word;
+  }
+
+  .tile-video-badge {
+    position: absolute;
+    left: var(--space-2xs);
+    bottom: var(--space-2xs);
+    font-size: var(--step--2);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    padding: 4px 5px;
+    background: var(--fg);
+    color: var(--bg);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
   }
 
   .tile-via,
@@ -422,6 +478,11 @@
   .tile-link {
     padding: var(--space-s);
     min-height: 96px;
+  }
+
+  .tile-link .tile-cover {
+    width: 100%;
+    margin-bottom: var(--space-xs);
   }
 
   .tile-link .host {
@@ -695,6 +756,69 @@
     .ref-drawer > .ref-panel {
       transform: none;
     }
+  }
+
+  /* A video has to stay watchable and its controls clickable, so its details open
+     only from the right-hand column, above the controls bar, behind a small tab. */
+  .ref-overlay.is-video .ref-drawer {
+    left: auto;
+    width: min(420px, 100%);
+    bottom: 56px;
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+    transition: background-color 180ms ease-out;
+  }
+
+  .ref-overlay.is-video .ref-drawer > .ref-panel {
+    max-height: 100%;
+    overflow-y: auto;
+    opacity: 0;
+    transition: opacity 180ms ease-out, transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ref-overlay.is-video .ref-drawer::before {
+    content: "Details";
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+    padding: 4px 6px;
+    font-size: var(--text-label);
+    background: var(--scrim);
+  }
+
+  .ref-overlay.is-video .ref-drawer:hover,
+  .ref-overlay.is-video .ref-drawer:focus-within {
+    background: var(--scrim);
+  }
+
+  .ref-overlay.is-video .ref-drawer:hover::before,
+  .ref-overlay.is-video .ref-drawer:focus-within::before {
+    display: none;
+  }
+
+  .ref-overlay.is-video .ref-drawer:hover > .ref-panel,
+  .ref-overlay.is-video .ref-drawer:focus-within > .ref-panel {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (hover: none) {
+    .ref-overlay.is-video .ref-drawer {
+      background: var(--scrim);
+    }
+
+    .ref-overlay.is-video .ref-drawer::before {
+      display: none;
+    }
+
+    .ref-overlay.is-video .ref-drawer > .ref-panel {
+      opacity: 1;
+    }
+  }
+
+  .ref-embed {
+    border: 0;
   }
 
   /* Fields read as text on the veil: no boxes, one hairline underneath. */

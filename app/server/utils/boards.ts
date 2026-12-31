@@ -10,17 +10,6 @@ export type BoardTreeNode = {
   children: BoardTreeNode[];
 };
 
-export function boardsContainingRef(lib: string, refId: string): string[] {
-  return listBoards(lib).filter((path) => {
-    try {
-      const board = getBoard(lib, path);
-      return board.refs.some((r) => r.id === refId);
-    } catch {
-      return false;
-    }
-  });
-}
-
 export function refCountOnBoard(lib: string, boardPath: string): number {
   try {
     return getBoard(lib, boardPath).refs.length;

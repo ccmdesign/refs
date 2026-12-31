@@ -204,6 +204,17 @@ export function moveRefBetweenBoards(
   addRefToBoard(lib, to, refId, {});
 }
 
+export function boardsContainingRef(lib: string, refId: string): string[] {
+  return listBoards(lib).filter((path) => {
+    try {
+      const board = getBoard(lib, path);
+      return board.refs.some((r) => r.id === refId);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function collectParentBriefs(
   lib: string,
   boardPath: string,

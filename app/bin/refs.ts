@@ -35,7 +35,7 @@ import {
 const USAGE = `refs — design reference library CLI
 
 Usage:
-  refs add <file|url>... [--board <board>] [--note <text>] [--board-note <text>] [--key] [--tags a,b] [--source <url>] [--title <text>]
+  refs add <file|url>... [--board <board>] [--note <text>] [--board-note <text>] [--key] [--tags a,b] [--source <url>] [--title <text>] [--cover <image file|url>]
   refs boards
   refs show <board>
   refs board create <board>
@@ -137,6 +137,10 @@ async function main(): Promise<void> {
       const tags = tagsRaw
         ? tagsRaw.split(",").map((t) => t.trim()).filter(Boolean)
         : undefined;
+      const cover = flags.cover as string | undefined;
+      if (cover !== undefined && (typeof cover !== "string" || rest.length !== 1)) {
+        fail("--cover takes one image file or URL, for one link");
+      }
       const results = [];
       for (const input of rest) {
         const result = await addInput(lib, input, {
@@ -147,6 +151,7 @@ async function main(): Promise<void> {
           tags,
           source: flags.source as string | undefined,
           title: flags.title as string | undefined,
+          cover,
         });
         results.push(result);
       }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { embedOf, playerUrl } from "~~/core/embed.ts";
 import type { RefListItem } from "../types";
 
 const props = defineProps<{
@@ -13,6 +14,8 @@ const current = computed(() => props.items[props.index]);
 
 // Each field's name is a label for its control.
 const uid = useId();
+
+const embed = computed(() => (current.value ? embedOf(current.value.ref) : undefined));
 
 // The frame takes the image's own proportions; links fall back to 4:3.
 const frameStyle = computed(() => {
@@ -180,17 +183,54 @@ function onKey(e: KeyboardEvent) {
   if (e.key === "ArrowRight") step(1);
 }
 
+const reducedMotion = import.meta.client
+  ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  : false;
+
 onMounted(() => window.addEventListener("keydown", onKey));
 onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
   <div v-if="current" class="ref-backdrop" @click.self="emit('close')">
-  <div class="ref-overlay" :class="{ 'is-link': !current.ref.file }" :style="frameStyle">
-    <img
-      v-if="current.ref.file"
+  <div
+    class="ref-overlay"
+    :class="{ 'is-link': !current.ref.file && !embed && !current.ref.poster, 'is-video': current.ref.kind === 'video' || embed }"
+    :style="frameStyle"
+  >
+    <video
+      v-if="current.ref.kind === 'video' && current.ref.file"
+      :key="current.ref.id"
       class="ref-image"
       :src="`/file/${current.ref.id}`"
+      :poster="`/thumb/${current.ref.id}?w=1600`"
+      :autoplay="!reducedMotion"
+      controls
+      muted
+      loop
+      playsinline
+      :aria-label="current.ref.title || current.ref.id"
+    />
+    <img
+      v-else-if="current.ref.file"
+      class="ref-image"
+      :src="`/file/${current.ref.id}`"
+      :alt="current.ref.title || current.ref.id"
+    />
+    <iframe
+      v-else-if="embed"
+      :key="current.ref.id"
+      class="ref-image ref-embed"
+      :src="playerUrl(embed, 'full')"
+      :title="current.ref.title || 'Video'"
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+    />
+    <img
+      v-else-if="current.ref.poster"
+      class="ref-image"
+      :src="`/thumb/${current.ref.id}?w=1600`"
       :alt="current.ref.title || current.ref.id"
     />
     <div v-else class="ref-link">{{ current.ref.url }}</div>
@@ -217,7 +257,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
       <div>
         <div class="field-head cluster" data-justify="between" data-align="baseline" data-space="2xs">
           <label class="field-name" :for="`${uid}-source`">Source</label>
-          <a v-if="source" :href="source" target="_blank" rel="noopener">Open ↗</a>
+          <a v-if="source || current.ref.url" :href="source || current.ref.url" target="_blank" rel="noopener">Open ↗</a>
         </div>
         <input :id="`${uid}-source`" v-model="source" type="text" placeholder="Where it came from" @blur="patchRef" />
       </div>

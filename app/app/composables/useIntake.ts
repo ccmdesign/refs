@@ -35,16 +35,39 @@ export function useIntake(
     return res;
   }
 
-  async function submitUrl(url: string, note?: string) {
+  async function submitUrl(url: string, media?: string) {
     const res = await $fetch<{ results: { id: string; duplicate: boolean }[] }>("/api/add", {
       method: "POST",
-      body: { url, board: boardPath.value, note },
+      body: { url, board: boardPath.value, media },
     });
     if (res.results.some((r) => r.duplicate)) {
       flash("Already in library, added to this board");
     }
     await onAdded?.();
     return res;
+  }
+
+  // Shows why an add failed (wrong type, video over the size cap) instead of failing silently.
+  async function guarded(fn: () => Promise<unknown>) {
+    try {
+      await fn();
+    } catch (err: any) {
+      flash(err?.data?.statusMessage || err?.statusMessage || "Could not add");
+    }
+  }
+
+  // A dragged link list can hold several lines and # comments.
+  function firstLine(text: string) {
+    return text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) ?? "";
+  }
+
+  // The picture or video inside a dragged link. The link alone names only the page around it.
+  function draggedMedia(html: string): string | undefined {
+    if (!html) return undefined;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const el = doc.querySelector("video[src], video source[src], img[src]");
+    const src = el?.getAttribute("src") ?? "";
+    return /^https?:\/\//i.test(src) ? src : undefined;
   }
 
   function onDragEnter(e: DragEvent) {
@@ -62,14 +85,16 @@ export function useIntake(
     if (!dt) return;
     // Drags that start inside the app (a board in the sidebar, a tile) are not intake.
     if (dt.types.includes(BOARD_DRAG_TYPE)) return;
-    const url = dt.getData("text/uri-list") || dt.getData("text/plain");
-    if (url && url.trim().startsWith(window.location.origin)) return;
-    if (url && /^https?:\/\//i.test(url.trim())) {
-      await submitUrl(url.trim());
+    const url = firstLine(dt.getData("text/uri-list") || dt.getData("text/plain"));
+    if (url && url.startsWith(window.location.origin)) return;
+    if (url && /^https?:\/\//i.test(url)) {
+      const media = draggedMedia(dt.getData("text/html"));
+      await guarded(() => submitUrl(url, media));
       return;
     }
     if (dt.files?.length) {
-      await submitFiles(dt.files);
+      const files = [...dt.files];
+      await guarded(() => submitFiles(files));
     }
   }
 
@@ -79,11 +104,11 @@ export function useIntake(
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of items) {
-      if (item.type.startsWith("image/")) {
+      if (item.type.startsWith("image/") || item.type.startsWith("video/")) {
         const file = item.getAsFile();
         if (file) {
           e.preventDefault();
-          await submitFiles([file]);
+          await guarded(() => submitFiles([file]));
           return;
         }
       }
@@ -91,7 +116,7 @@ export function useIntake(
     const text = e.clipboardData?.getData("text")?.trim();
     if (text && /^https?:\/\//i.test(text)) {
       e.preventDefault();
-      await submitUrl(text);
+      await guarded(() => submitUrl(text));
     }
   }
 
