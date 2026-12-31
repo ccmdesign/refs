@@ -128,6 +128,21 @@ describe("moving refs from the web", () => {
     expect(getRef(lib, id)).toMatchObject({ width: 1280, height: 720 });
   });
 
+  it("keeps a page that blocks the app as a titled link, but reports a missing page or blocked picture", async () => {
+    let status = 403;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status })));
+    createBoard(lib, "motion");
+    const link = "https://www.behance.net/gallery/244729179/The-Sunset-Maker?tracking_source=motion";
+    const { id, ref } = await addFromUrl(lib, link, { board: "motion" });
+    expect(ref).toMatchObject({ url: link, title: "The Sunset Maker" });
+    expect(ref.file).toBeUndefined();
+    expect(readFileSync(join(lib, "boards", "motion.yaml"), "utf8")).toContain(id);
+    expect((await addFromUrl(lib, link)).duplicate).toBe(true);
+    await expect(addFromUrl(lib, "https://example.com/a.jpg")).rejects.toThrow("403");
+    status = 404;
+    await expect(addFromUrl(lib, "https://example.com/gone")).rejects.toThrow("404");
+  });
+
   it("records whether a GIF moves", async () => {
     expect((await addFromBuffer(lib, await animation("gif"), "a.gif")).ref).toMatchObject({ animated: true, height: 8 });
     const still = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).gif().toBuffer();

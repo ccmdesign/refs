@@ -221,7 +221,15 @@ export async function addFromUrl(
   }
 
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch URL: ${res.status}`);
+  if (!res.ok) {
+    await res.body?.cancel();
+    // The page exists but turns the app away (Behance does): keep the link. A
+    // blocked picture or video still fails, since a link card would hide that.
+    if (BLOCKED_STATUSES.has(res.status) && !isMediaAddress(url)) {
+      return addLinkCard(lib, url, options.title ?? wordsFromUrl(url), options);
+    }
+    throw new Error(`Failed to fetch URL: ${res.status}`);
+  }
 
   const ct = res.headers.get("content-type");
   const length = Number(res.headers.get("content-length"));
@@ -264,6 +272,29 @@ export async function addFromUrl(
     }
   }
 
+  return addLinkCard(lib, url, options.title ?? titleFromUrl(url), options);
+}
+
+const BLOCKED_STATUSES = new Set([401, 403, 429, 451]);
+
+function isMediaAddress(url: string): boolean {
+  const ext = extensionFromPath(new URL(url).pathname);
+  return IMAGE_EXTENSIONS.has(ext) || isVideoExtension(ext);
+}
+
+/** The address's last part as words: "/gallery/1/The-Sunset-Maker" gives "The Sunset Maker". */
+function wordsFromUrl(url: string): string {
+  const title = titleFromUrl(url);
+  return title.replace(/[-_+\s]+/g, " ").trim() || title;
+}
+
+/** Saves an address as a link, without a picture. */
+async function addLinkCard(
+  lib: string,
+  url: string,
+  title: string,
+  options: AddOptions,
+): Promise<AddResult> {
   const id = refIdFromString(url);
   const refPath = refYamlPath(lib, id);
   let duplicate = false;
@@ -277,7 +308,7 @@ export async function addFromUrl(
     ref = {
       id,
       url,
-      title: options.title ?? titleFromUrl(url),
+      title,
       source: options.source,
       note: options.note,
       tags: options.tags,
@@ -287,14 +318,7 @@ export async function addFromUrl(
     atomicWriteSync(refPath, stringifyRef(ref));
   }
 
-  if (options.board) {
-    addRefToBoard(lib, options.board, id, {
-      note: options.boardNote,
-      key: options.key,
-    });
-    await rebuildBoardOutput(lib, options.board);
-  }
-
+  await placeOnBoard(lib, id, options);
   return { id, duplicate, ref };
 }
 
