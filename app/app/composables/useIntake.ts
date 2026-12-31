@@ -35,10 +35,10 @@ export function useIntake(
     return res;
   }
 
-  async function submitUrl(url: string, note?: string) {
+  async function submitUrl(url: string, media?: string) {
     const res = await $fetch<{ results: { id: string; duplicate: boolean }[] }>("/api/add", {
       method: "POST",
-      body: { url, board: boardPath.value, note },
+      body: { url, board: boardPath.value, media },
     });
     if (res.results.some((r) => r.duplicate)) {
       flash("Already in library, added to this board");
@@ -56,6 +56,20 @@ export function useIntake(
     }
   }
 
+  // A dragged link list can hold several lines and # comments.
+  function firstLine(text: string) {
+    return text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) ?? "";
+  }
+
+  // The picture or video inside a dragged link. The link alone names only the page around it.
+  function draggedMedia(html: string): string | undefined {
+    if (!html) return undefined;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const el = doc.querySelector("video[src], video source[src], img[src]");
+    const src = el?.getAttribute("src") ?? "";
+    return /^https?:\/\//i.test(src) ? src : undefined;
+  }
+
   function onDragEnter(e: DragEvent) {
     if (e.dataTransfer?.types.includes("Files")) dragging.value = true;
   }
@@ -71,10 +85,11 @@ export function useIntake(
     if (!dt) return;
     // Drags that start inside the app (a board in the sidebar, a tile) are not intake.
     if (dt.types.includes(BOARD_DRAG_TYPE)) return;
-    const url = dt.getData("text/uri-list") || dt.getData("text/plain");
-    if (url && url.trim().startsWith(window.location.origin)) return;
-    if (url && /^https?:\/\//i.test(url.trim())) {
-      await guarded(() => submitUrl(url.trim()));
+    const url = firstLine(dt.getData("text/uri-list") || dt.getData("text/plain"));
+    if (url && url.startsWith(window.location.origin)) return;
+    if (url && /^https?:\/\//i.test(url)) {
+      const media = draggedMedia(dt.getData("text/html"));
+      await guarded(() => submitUrl(url, media));
       return;
     }
     if (dt.files?.length) {

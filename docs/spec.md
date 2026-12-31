@@ -107,7 +107,7 @@ A URL that points to an image is downloaded and stored. Any other URL becomes a 
 
 Requested by Claudio: "create the spec and implement a quick feature to allow videos as refs". Kept small.
 
-**What counts.** `.mp4`, `.webm`, `.mov` and `.m4v` files, up to 200 MB each (`REFS_MAX_VIDEO_MB` changes the cap). Anything larger is refused with a message giving both sizes. YouTube or Vimeo pages stay link refs; audio and PDF are out of scope.
+**What counts.** `.mp4`, `.webm`, `.mov` and `.m4v` files, up to 200 MB each (`REFS_MAX_VIDEO_MB` changes the cap). Anything larger is refused with a message giving both sizes. Audio and PDF are out of scope.
 
 **Intake.** The same three ways in as images: drop or paste in the app, `refs add <file|url>`, or an agent using the CLI. A URL whose content type is `video/*` is downloaded and stored. Videos are stored once, named by content hash, so adding the same file twice adds the existing ref to the board.
 
@@ -140,6 +140,14 @@ height: 1080
 ```
 
 Agents that cannot watch video read the poster, the notes and the description.
+
+### Links and GIFs (added 2026-12-31)
+
+**YouTube and Vimeo.** A link to one video is saved as a link ref with its title, its size and a still (`poster`), all from the site's oEmbed endpoint. Every spelling of a link gives the same ref; a start time makes a separate one. The video is never downloaded: hovering loads the site's player muted and without controls, opening the ref loads it with controls. In `refs.yaml` the entry has `type: video`, `url` and `poster`. A video whose owner blocks embedding shows the site's own message.
+
+**GIFs.** The grid shows the first frame and plays the file on hover. `animated` in the ref file says whether a GIF or WebP moves.
+
+**Drags from other sites.** The browser decides what a drag carries. A dragged GIF inside a link arrives as the link plus some HTML: the moving picture named there is saved, with the page as its source. When only a page link arrives, the page's `og:video` (or a GIF `og:image`) is used if it is a direct file. Otherwise the ref stays a plain link.
 
 ## App
 

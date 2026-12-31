@@ -21,19 +21,16 @@ export default defineEventHandler(async (event) => {
   } catch {
     throw createError({ statusCode: 404, statusMessage: "Ref not found" });
   }
-  if (!ref.file) {
-    throw createError({ statusCode: 404, statusMessage: "Not an image ref" });
-  }
-  // For a video this is its poster frame, made now if it is missing and ffmpeg is there.
+  // For a video this is its poster frame, made now if it is missing and ffmpeg is there;
+  // for a YouTube or Vimeo link, their still. A GIF gives its first frame, so it sits paused.
   const abs = await stillImagePath(lib, ref);
   if (!abs) {
     throw createError({ statusCode: 404, statusMessage: "No still image" });
   }
 
   const ext = abs.split(".").pop()?.toLowerCase() ?? "";
-  if (ext === "svg" || ext === "gif") {
-    const mime = ext === "svg" ? "image/svg+xml" : "image/gif";
-    setHeader(event, "content-type", mime);
+  if (ext === "svg") {
+    setHeader(event, "content-type", "image/svg+xml");
     return sendStream(event, createReadStream(abs));
   }
 

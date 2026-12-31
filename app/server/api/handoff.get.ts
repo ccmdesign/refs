@@ -50,7 +50,9 @@ function refPrompt(lib: string, id: string, board?: string): string {
   const ref = getRef(lib, id);
   const lines = ["Use this design reference for the work I describe at the end.", ""];
   if (ref.title) lines.push(`Title: ${ref.title}`);
-  if (ref.file) lines.push(`Image: ${join(lib, ref.file)}`);
+  const video = ref.kind === "video";
+  if (ref.file) lines.push(`${video ? "Video" : "Image"}: ${join(lib, ref.file)}`);
+  if (ref.poster) lines.push(`One frame of the video: ${join(lib, ref.poster)}`);
   if (ref.url) lines.push(`Link: ${ref.url}`);
   if (ref.source) lines.push(`Source: ${ref.source}`);
   if (ref.note) lines.push(`Note: ${ref.note}`);
@@ -64,7 +66,7 @@ function refPrompt(lib: string, id: string, board?: string): string {
   if (boards.length) lines.push(`On boards: ${boards.join(", ")}`);
   lines.push(
     "",
-    ref.file ? "Look at the image itself before relying on the text above." : "Open the link before relying on the text above.",
+    ref.poster || video ? "Look at the video, or at the frame if you cannot play it, before relying on the text above." : ref.file ? "Look at the image itself before relying on the text above." : "Open the link before relying on the text above.",
     "This is someone else's work. Use it to understand the direction; do not reproduce it.",
     "",
     ASK,

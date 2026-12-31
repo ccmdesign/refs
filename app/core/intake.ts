@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { basename, dirname, extname } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import sharp from "sharp";
 import {
   ensureLibraryDirs,
@@ -16,6 +16,8 @@ import { atomicWriteSync } from "./util.ts";
 import { stringifyRef } from "./yaml.ts";
 import { addRefToBoard } from "./board.ts";
 import { rebuildBoardOutput } from "./output.ts";
+import { parseEmbed, type Embed } from "./embed.ts";
+import { fetchEmbedInfo, fetchEmbedStill } from "./embed-fetch.ts";
 import { assertVideoSize, ensurePoster, isVideoExtension, probeVideo } from "./video.ts";
 
 export type AddResult = {
@@ -32,6 +34,8 @@ export type AddOptions = {
   tags?: string[];
   source?: string;
   title?: string;
+  /** Address of the picture or video that was dragged, when the drag also carried a page link. */
+  media?: string;
 };
 
 function todayDate(): string {
@@ -59,7 +63,7 @@ export function titleFromUrl(url: string): string {
 async function imageDimensions(
   buf: Buffer,
   ext: string,
-): Promise<{ width: number; height: number }> {
+): Promise<{ width: number; height: number; animated?: boolean }> {
   if (ext === "svg") {
     const text = buf.toString("utf8");
     const wm = text.match(/width=["']([^"']+)["']/i);
@@ -69,7 +73,12 @@ async function imageDimensions(
     return { width: w || 0, height: h || 0 };
   }
   const meta = await sharp(buf).metadata();
-  return { width: meta.width ?? 0, height: meta.height ?? 0 };
+  const canMove = ext === "gif" || ext === "webp";
+  return {
+    width: meta.width ?? 0,
+    height: meta.height ?? 0,
+    animated: canMove ? (meta.pages ?? 1) > 1 : undefined,
+  };
 }
 
 function parseTagsCsv(tags?: string): string[] | undefined {
@@ -119,6 +128,7 @@ async function storeMedia(
     const dims = await imageDimensions(buf, ext);
     ref.width = dims.width || undefined;
     ref.height = dims.height || undefined;
+    if (dims.animated !== undefined) ref.animated = dims.animated;
   }
   if (!ref.source) delete ref.source;
   if (!ref.note) delete ref.note;
@@ -200,15 +210,25 @@ export async function addFromUrl(
   ensureLibraryDirs(lib);
   if (!isHttpUrl(url)) throw new Error(`Invalid URL: ${url}`);
 
+  const embed = parseEmbed(url);
+  if (embed) return addEmbed(lib, embed, url, options);
+
+  // A GIF or video dragged off a page often arrives as a link to the page
+  // around it. Take the moving picture; any other drag is handled as before.
+  if (options.media && options.media !== url) {
+    const added = await addMoving(lib, options.media, url, options);
+    if (added) return added;
+  }
+
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch URL: ${res.status}`);
 
   const ct = res.headers.get("content-type");
   const length = Number(res.headers.get("content-length"));
-  if (videoExtFromContentType(ct) && length > 0) assertVideoSize(length);
+  if ((videoExtFromContentType(ct) ?? videoExtFromUrl(ct, url)) && length > 0) assertVideoSize(length);
   const buf = Buffer.from(await res.arrayBuffer());
 
-  const videoExt = videoExtFromContentType(ct);
+  const videoExt = videoExtFromContentType(ct) ?? videoExtFromUrl(ct, url);
   if (videoExt) {
     const result = await storeMedia(
       lib,
@@ -235,6 +255,13 @@ export async function addFromUrl(
     );
     await placeOnBoard(lib, result.id, options);
     return result;
+  }
+
+  if (/html/i.test(ct ?? "")) {
+    for (const media of movingMediaInPage(buf.toString("utf8"), res.url || url)) {
+      const added = await addMoving(lib, media, url, options);
+      if (added) return added;
+    }
   }
 
   const id = refIdFromString(url);
@@ -269,6 +296,100 @@ export async function addFromUrl(
   }
 
   return { id, duplicate, ref };
+}
+
+/** Saves a YouTube or Vimeo link with its title and a still. */
+async function addEmbed(lib: string, embed: Embed, link: string, options: AddOptions): Promise<AddResult> {
+  const { readRefFile } = await import("./yaml.ts");
+  const id = refIdFromString(embed.url);
+  const refPath = refYamlPath(lib, id);
+  const duplicate = existsSync(refPath);
+  if (!duplicate) {
+    const info = await fetchEmbedInfo(embed, link);
+    const still = await fetchEmbedStill(info);
+    const poster = still ? `files/${id.slice(0, 2)}/${id}.poster.jpg` : undefined;
+    if (still && poster) atomicWriteSync(join(lib, poster), still);
+    const ref: RefData = {
+      id,
+      poster,
+      url: embed.url,
+      title: options.title ?? info.title ?? `${embed.provider === "youtube" ? "YouTube" : "Vimeo"} video`,
+      source: options.source ?? embed.url,
+      note: options.note,
+      tags: options.tags,
+      width: info.width,
+      height: info.height,
+      added: todayDate(),
+    };
+    atomicWriteSync(refPath, stringifyRef(ref));
+  }
+  await placeOnBoard(lib, id, options);
+  return { id, duplicate, ref: readRefFile(refPath) };
+}
+
+/** Stores the video, GIF or animated WebP at `media`; undefined when it is none of those or cannot be had. */
+async function addMoving(
+  lib: string,
+  media: string,
+  page: string,
+  options: AddOptions,
+): Promise<AddResult | undefined> {
+  if (!isHttpUrl(media)) return undefined;
+  let buf: Buffer;
+  let ext: string | null;
+  try {
+    const res = await fetch(media, { signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) return undefined;
+    const ct = res.headers.get("content-type");
+    ext = videoExtFromContentType(ct) ?? videoExtFromUrl(ct, media);
+    if (ext) assertVideoSize(Number(res.headers.get("content-length")));
+    else if (!/^image\/(gif|webp)\b/i.test(ct ?? "")) return undefined;
+    buf = Buffer.from(await res.arrayBuffer());
+    if (!ext) {
+      ext = extFromBuffer(buf);
+      if (!ext || !(await imageDimensions(buf, ext)).animated) return undefined;
+    } else {
+      assertVideoSize(buf.length);
+    }
+  } catch {
+    return undefined;
+  }
+  const meta = { title: options.title ?? titleFromUrl(page), source: options.source ?? page };
+  const result = await storeMedia(lib, buf, ext, meta, options);
+  await placeOnBoard(lib, result.id, options);
+  return result;
+}
+
+/** Direct video and GIF addresses a page offers for link previews. */
+export function movingMediaInPage(html: string, base: string): string[] {
+  const found: string[] = [];
+  for (const [tag] of html.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)) {
+    const attr = (name: string) => {
+      const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"));
+      return m?.[1] ?? m?.[2] ?? m?.[3];
+    };
+    const key = (attr("property") ?? attr("name") ?? "").toLowerCase();
+    const content = attr("content")?.replace(/&amp;/g, "&");
+    if (!content) continue;
+    const isVideo = /^(og:video(:url|:secure_url)?|twitter:player:stream)$/.test(key);
+    const isGif = /^(og:image(:url|:secure_url)?|twitter:image)$/.test(key) && /\.gif(\?|$)/i.test(content);
+    if (!isVideo && !isGif) continue;
+    try {
+      const abs = new URL(content, base).href;
+      if (isVideo) found.unshift(abs);
+      else found.push(abs);
+    } catch {
+      /* not an address */
+    }
+  }
+  return [...new Set(found)].slice(0, 4);
+}
+
+/** Some servers send video as plain bytes; then the address says what it is. */
+function videoExtFromUrl(ct: string | null, url: string): string | null {
+  if (ct && !/^(application|binary)\/octet-stream\b/i.test(ct)) return null;
+  const ext = extensionFromPath(new URL(url).pathname);
+  return isVideoExtension(ext) ? ext : null;
 }
 
 function videoExtFromContentType(ct: string | null): string | null {

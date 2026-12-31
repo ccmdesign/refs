@@ -14,6 +14,7 @@ Everything is plain files on your own machine. There is no account, no database 
 - **Machine tags.** A vision model tags and describes each image in the background. Its tags are kept apart from yours and never overwrite them.
 - **Agent output.** Every board is generated into `library/out/<board>/`, with key refs first and parent briefs included.
 - **Hand-off button.** "Agent" on a board or a ref copies a ready-made prompt, with the right paths in it, to paste into your agent.
+- **YouTube, Vimeo and GIFs.** A YouTube or Vimeo link becomes a video ref with its title and a still. It plays silently on hover and with the site's own controls when opened; the video itself stays on their site. GIFs sit on their first frame until you hover.
 - **Video refs.** `.mp4`, `.webm`, `.mov` and `.m4v`, up to 200 MB. They play on hover in the grid and with controls in the popover. With [ffmpeg](https://ffmpeg.org/download.html) installed (optional), each gets a poster frame, its size and duration, and machine tags from that frame.
 - **Three ways in.** Drop or paste into the app, use the CLI, or let an agent use the CLI.
 
@@ -197,7 +198,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out. [docs/spec.
 ## Not there yet
 
 - A browser extension for saving images from a page.
-- PDF references, and YouTube or Vimeo as video (they stay link refs).
+- PDF references.
 - Ordering refs by hand.
 - Any hosted or multi-user mode.
 

@@ -26,7 +26,7 @@ A **ref** is one image, one video or one link, with a general note and tags. A *
    - `board_note`: what to take from it for this board. This outranks `note`.
    - `tags` (set by a person) and `machine_tags` plus `description` (set by a model; treat as hints).
    - `source` or `url`: where it came from.
-   - `type: video` on a video ref. Its `file` is the video; `poster` is one frame of it as a JPEG, and `duration` is in seconds. If you cannot watch video, look at the poster and read the notes; say so rather than guessing at the motion.
+   - `type: video` on a video ref. Its `file` is the video; `poster` is one frame of it as a JPEG, and `duration` is in seconds. A YouTube or Vimeo ref has a `url` instead of a `file`. If you cannot watch video, look at the poster and read the notes; say so rather than guessing at the motion.
 
 Treat notes as direction. A ref is there for the reason its note gives, not as something to copy whole. If a board note says "grid only, ignore colour", ignore the colour.
 
@@ -46,7 +46,8 @@ refs add <file|url>... --board <board> [--note <text>] [--board-note <text>] [--
 - Write a `--board-note` saying what is worth taking from the ref for this board. A ref with no note is of little use to the next agent.
 - Videos (`.mp4`, `.webm`, `.mov`, `.m4v`, up to 200 MB) are added the same way as images.
 - Adding a file that is already in the library puts the existing ref on the board; nothing is stored twice.
-- A URL that is not an image becomes a link-only ref.
+- A YouTube or Vimeo link becomes a video ref with a title and a still; the video stays on their site.
+- Any other page becomes a link-only ref, unless it offers a direct video or GIF for link previews, which is then saved.
 - Machine tags are added in the background after the add. Do not wait for them.
 - Use `--key` sparingly. Do not mark refs as key unless asked to.
 

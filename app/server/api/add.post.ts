@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const contentType = getRequestHeader(event, "content-type") ?? "";
 
   if (contentType.includes("application/json")) {
-    const body = await readBody<{ url?: string; board?: string; note?: string; source?: string }>(
+    const body = await readBody<{ url?: string; board?: string; note?: string; source?: string; media?: string }>(
       event,
     );
     if (!body?.url) {
@@ -20,6 +20,7 @@ export default defineEventHandler(async (event) => {
         board,
         note: body.note,
         source: body.source,
+        media: typeof body.media === "string" ? body.media : undefined,
       });
       kickTagger(lib);
       return { results: [{ id: result.id, duplicate: result.duplicate, ref: result.ref }] };
@@ -38,12 +39,14 @@ export default defineEventHandler(async (event) => {
   let source: string | undefined;
   const results: { id: string; duplicate: boolean; ref: unknown }[] = [];
 
+  // The board and source can come after the files in the form, so read them first.
   for (const part of form) {
-    if (part.name === "board" && part.data) {
-      board = parseBoardQuery(part.data.toString("utf8"));
-    } else if (part.name === "source" && part.data) {
-      source = part.data.toString("utf8");
-    } else if (part.name === "file" || part.filename) {
+    if (part.name === "board" && part.data) board = parseBoardQuery(part.data.toString("utf8"));
+    else if (part.name === "source" && part.data) source = part.data.toString("utf8");
+  }
+
+  for (const part of form) {
+    if (part.name === "file" || part.filename) {
       const filename = part.filename ?? "upload.bin";
       const buf = part.data;
       if (!buf?.length) continue;

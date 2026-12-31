@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { embedOf, playerUrl } from "~~/core/embed.ts";
 import type { RefListItem } from "../types";
 
 const props = defineProps<{
@@ -13,6 +14,8 @@ const current = computed(() => props.items[props.index]);
 
 // Each field's name is a label for its control.
 const uid = useId();
+
+const embed = computed(() => (current.value ? embedOf(current.value.ref) : undefined));
 
 // The frame takes the image's own proportions; links fall back to 4:3.
 const frameStyle = computed(() => {
@@ -192,7 +195,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   <div v-if="current" class="ref-backdrop" @click.self="emit('close')">
   <div
     class="ref-overlay"
-    :class="{ 'is-link': !current.ref.file, 'is-video': current.ref.kind === 'video' }"
+    :class="{ 'is-link': !current.ref.file && !embed, 'is-video': current.ref.kind === 'video' || embed }"
     :style="frameStyle"
   >
     <video
@@ -213,6 +216,16 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
       class="ref-image"
       :src="`/file/${current.ref.id}`"
       :alt="current.ref.title || current.ref.id"
+    />
+    <iframe
+      v-else-if="embed"
+      :key="current.ref.id"
+      class="ref-image ref-embed"
+      :src="playerUrl(embed, 'full')"
+      :title="current.ref.title || 'Video'"
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
     />
     <div v-else class="ref-link">{{ current.ref.url }}</div>
     <div class="ref-drawer">

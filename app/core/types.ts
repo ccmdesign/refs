@@ -10,7 +10,9 @@ export type RefData = {
   /** Absent on images and links. */
   kind?: "video";
   file?: string;
-  /** Video refs only: one frame as a JPEG, relative to the library. */
+  /** GIF and WebP only: whether it moves. */
+  animated?: boolean;
+  /** Video files, and YouTube or Vimeo links: one frame as a JPEG, relative to the library. */
   poster?: string;
   /** Video refs only, in seconds. */
   duration?: number;

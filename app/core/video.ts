@@ -4,6 +4,9 @@ import { dirname, join } from "node:path";
 import type { RefData } from "./types.ts";
 import { VIDEO_EXTENSIONS } from "./types.ts";
 import { setVideoMeta } from "./ref.ts";
+import { embedOf, type Embed } from "./embed.ts";
+import { fetchEmbedInfo, fetchEmbedStill } from "./embed-fetch.ts";
+import { atomicWriteSync } from "./util.ts";
 
 // ffmpeg and ffprobe are optional. Without them a video is stored and plays,
 // but has no size, no duration and no poster frame, so it is not tagged.
@@ -149,11 +152,12 @@ const inFlight = new Map<string, Promise<string | undefined>>();
  * Returns the absolute path, or undefined when there is none.
  */
 export function ensurePoster(lib: string, ref: RefData): Promise<string | undefined> {
-  if (!isVideoRef(ref) || !ref.file) return Promise.resolve(undefined);
+  const embed = embedOf(ref);
+  if (!embed && (!isVideoRef(ref) || !ref.file)) return Promise.resolve(undefined);
   const key = join(lib, ref.id);
   const running = inFlight.get(key);
   if (running) return running;
-  const job = makeMissingPoster(lib, ref).finally(() => inFlight.delete(key));
+  const job = (embed ? makeEmbedPoster(lib, ref, embed) : makeMissingPoster(lib, ref)).finally(() => inFlight.delete(key));
   inFlight.set(key, job);
   return job;
 }
@@ -173,10 +177,33 @@ async function makeMissingPoster(lib: string, ref: RefData): Promise<string | un
   return abs;
 }
 
+// A still that could not be fetched is not asked for again for a while, so a
+// grid of private videos does not call out on every view.
+const EMBED_RETRY_MS = 10 * 60 * 1000;
+const embedFailedAt = new Map<string, number>();
+
+/** The still for a YouTube or Vimeo link, fetched now if it is missing. */
+async function makeEmbedPoster(lib: string, ref: RefData, embed: Embed): Promise<string | undefined> {
+  const rel = ref.poster ?? `files/${ref.id.slice(0, 2)}/${ref.id}.poster.jpg`;
+  const abs = join(lib, rel);
+  if (existsSync(abs)) return abs;
+  const key = join(lib, ref.id);
+  if (Date.now() - (embedFailedAt.get(key) ?? -Infinity) < EMBED_RETRY_MS) return undefined;
+  const info = await fetchEmbedInfo(embed);
+  const still = await fetchEmbedStill(ref.width ? { ...info, width: ref.width, height: ref.height } : info);
+  if (!still) {
+    embedFailedAt.set(key, Date.now());
+    return undefined;
+  }
+  atomicWriteSync(abs, still);
+  setVideoMeta(lib, ref.id, { poster: rel, width: ref.width ?? info.width, height: ref.height ?? info.height });
+  return abs;
+}
+
 /** The still image for a ref: the file itself for images, the poster for videos. */
 export async function stillImagePath(lib: string, ref: RefData): Promise<string | undefined> {
+  if (isVideoRef(ref) || embedOf(ref)) return ensurePoster(lib, ref);
   if (!ref.file) return undefined;
-  if (isVideoRef(ref)) return ensurePoster(lib, ref);
   const abs = join(lib, ref.file);
   return existsSync(abs) ? abs : undefined;
 }

@@ -6,6 +6,7 @@ const REF_KEY_ORDER = [
   "id",
   "kind",
   "file",
+  "animated",
   "poster",
   "url",
   "title",

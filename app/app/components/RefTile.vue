@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { embedOf, playerUrl } from "~~/core/embed.ts";
 import type { RefListItem } from "../types";
 
 const props = defineProps<{
@@ -24,7 +25,8 @@ const thumbW = computed(() => {
   return Math.max(200, Math.ceil((grid / props.columns) * dpr / 200) * 200);
 });
 
-const isLink = computed(() => !props.item.ref.file && !!props.item.ref.url);
+const embed = computed(() => embedOf(props.item.ref));
+const isLink = computed(() => !props.item.ref.file && !!props.item.ref.url && !embed.value);
 
 const host = computed(() => {
   const u = props.item.ref.url ?? props.item.ref.source;
@@ -61,6 +63,36 @@ const reducedMotion = import.meta.client
   : false;
 const playing = computed(() => isVideo.value && hovering.value && !reducedMotion);
 
+// GIFs show their first frame until hovered. Ones added before "animated" was recorded count as moving.
+const isGif = computed(() => {
+  const r = props.item.ref;
+  return r.animated ?? (r.file ?? "").toLowerCase().endsWith(".gif");
+});
+const gifPlaying = computed(() => isGif.value && hovering.value && !reducedMotion);
+const gifReady = ref(false);
+
+// YouTube and Vimeo load a whole player, so wait for a real hover, not a pointer passing by.
+const embedPlaying = ref(false);
+const embedFrame = ref<HTMLIFrameElement | null>(null);
+const embedStarted = usePlayerStarted(embedFrame, embed);
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+watch(hovering, (on) => {
+  if (hoverTimer) clearTimeout(hoverTimer);
+  if (on && embed.value && !reducedMotion) {
+    hoverTimer = setTimeout(() => (embedPlaying.value = true), 250);
+  } else {
+    embedPlaying.value = false;
+  }
+  if (!on) gifReady.value = false;
+});
+onUnmounted(() => hoverTimer && clearTimeout(hoverTimer));
+
+const badge = computed(() => {
+  if (isVideo.value) return `▶ ${durationLabel.value}`;
+  if (embed.value) return `▶ ${embed.value.provider === "youtube" ? "YouTube" : "Vimeo"}`;
+  return isGif.value ? "GIF" : "";
+});
+
 const durationLabel = computed(() => {
   const d = props.item.ref.duration;
   if (!d) return "Video";
@@ -92,7 +124,7 @@ const durationLabel = computed(() => {
     <div
       v-else
       class="tile-wrap"
-      :class="{ 'tile-pending': isVideo && !item.ref.width }"
+      :class="{ 'tile-pending': (isVideo || embed) && !item.ref.width }"
       :style="aspectStyle"
       @pointerenter="hovering = true"
       @pointerleave="hovering = false"
@@ -112,15 +144,36 @@ const durationLabel = computed(() => {
         :aria-label="item.ref.title || item.ref.id"
       />
       <img
-        v-if="!isVideo || !posterFailed"
-        v-show="!playing"
+        v-if="!(isVideo || embed) || !posterFailed"
+        v-show="!playing && !(gifPlaying && gifReady)"
         :src="`/thumb/${item.ref.id}?w=${thumbW}`"
         :alt="item.ref.title || item.ref.id"
         loading="lazy"
         draggable="false"
-        @error="posterFailed = isVideo"
+        @error="posterFailed = isVideo || !!embed"
       />
-      <span v-if="isVideo" class="tile-video-badge">▶ {{ durationLabel }}</span>
+      <div v-else-if="embed" class="tile-no-still">{{ item.ref.title || item.ref.url }}</div>
+      <img
+        v-if="gifPlaying"
+        v-show="gifReady"
+        :src="`/file/${item.ref.id}`"
+        alt=""
+        draggable="false"
+        @load="gifReady = true"
+      />
+      <iframe
+        v-if="embed && embedPlaying"
+        ref="embedFrame"
+        class="tile-embed"
+        :class="{ ready: embedStarted }"
+        :src="playerUrl(embed, 'preview')"
+        title=""
+        tabindex="-1"
+        aria-hidden="true"
+        allow="autoplay; encrypted-media"
+        referrerpolicy="strict-origin-when-cross-origin"
+      />
+      <span v-if="badge" class="tile-video-badge">{{ badge }}</span>
     </div>
     <p v-if="viaBoardLabel" class="tile-via tone-muted">{{ viaBoardLabel }}</p>
     <p v-if="item.boardNote || item.ref.note" class="tile-note">
